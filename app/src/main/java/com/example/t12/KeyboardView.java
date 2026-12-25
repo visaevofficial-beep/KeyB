@@ -8,7 +8,7 @@ import android.view.inputmethod.InputMethodManager;
 
 /** Сетка 4x4: три колонки T12 и колонка действий. */
 class KeyboardView extends View {
-    private final T12Service s;
+    private T12Service s;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Handler h = new Handler(Looper.getMainLooper());
     private final float dp = getResources().getDisplayMetrics().density;
