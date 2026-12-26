@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.VIBRATE"/>
+  <queries><intent><action android:name="android.intent.action.TTS_SERVICE"/></intent></queries>
   <application android:label="T12 Клавиатура" android:theme="@android:style/Theme.DeviceDefault">
     <activity android:name=".SettingsActivity" android:exported="true">
       <intent-filter>

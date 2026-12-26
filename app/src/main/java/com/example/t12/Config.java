@@ -1,33 +1,47 @@
 package com.example.t12;
 
-/** Ключи настроек и значения по умолчанию: {ключ, подпись, значение}. */
+import android.content.Context;
+
+/** Все настройки хранятся строками в SharedPreferences "t12". */
 final class Config {
-    static final String[][] FIELDS = {
-        {"ru", "Русские клавиши 1–9 (через пробел)", ".,?!1 абвг дежзё ийкл мноп рсту фхцч шщъы ьэюя"},
+    static final String[][] TEXTS = {
+        {"ru", "Русские клавиши 1–9", ".,?!1 абвг дежзё ийкл мноп рсту фхцч шщъы ьэюя"},
         {"en", "Английские клавиши 1–9", ".,?!1 abc def ghi jkl mno pqrs tuv wxyz"},
-        {"sym", "Символы (режим *#)", ".,?! @#№ $€₽ %&* ()[] +-=/ :;\"' <>{} _|\\~"},
-        {"height", "Высота, dp", "260"},
-        {"timeout", "Пауза мультитапа, мс", "700"},
-        {"vibro", "Вибрация, мс (0 — выкл.)", "20"},
-        {"bg", "Цвет фона", "#202124"},
-        {"key", "Цвет клавиш", "#3C4043"},
-        {"text", "Цвет текста", "#FFFFFF"},
+        {"sym", "Символы", ".,?! @#№ $€₽ %&* ()[] +-=/ :;\"' <>{} _|\\~"},
+    };
+    // ключ, подпись, по умолчанию, минимум, максимум
+    static final String[][] SLIDERS = {
+        {"timeout", "Фиксация буквы, мс", "1200", "500", "3000"},
+        {"debounce", "Защита от двойных нажатий, мс", "150", "0", "400"},
+        {"hold", "Долгое нажатие, мс (0 — выкл.)", "1500", "0", "3000"},
+        {"height", "Высота клавиатуры", "320", "220", "450"},
+    };
+    static final String[][] SWITCHES = {
+        {"voice", "Озвучка", "1"}, {"sound", "Звуковые сигналы", "1"},
+        {"vibrate", "Вибрация", "1"}, {"swipes", "Свайпы по всей клавиатуре", "0"},
+        {"white", "Белый текст вместо жёлтого", "0"},
     };
 
-    static String get(android.content.Context c, String k) {
+    static String get(Context c, String k) {
         String def = "";
-        for (String[] f : FIELDS) if (f[0].equals(k)) def = f[2];
+        for (String[][] group : new String[][][]{TEXTS, SLIDERS, SWITCHES})
+            for (String[] f : group) if (f[0].equals(k)) def = f[2];
         String v = c.getSharedPreferences("t12", 0).getString(k, def).trim();
         return v.isEmpty() ? def : v;
     }
 
-    static int num(android.content.Context c, String k, int min, int max) {
-        try { return Math.max(min, Math.min(max, Integer.parseInt(get(c, k)))); }
-        catch (NumberFormatException e) { return min; }
+    static void set(Context c, String k, String v) {
+        c.getSharedPreferences("t12", 0).edit().putString(k, v).apply();
     }
 
-    static int color(android.content.Context c, String k) {
-        try { return android.graphics.Color.parseColor(get(c, k)); }
-        catch (IllegalArgumentException e) { return 0xFF808080; }
+    static boolean on(Context c, String k) { return get(c, k).equals("1"); }
+
+    static int num(Context c, String k) {
+        for (String[] f : SLIDERS) if (f[0].equals(k)) {
+            int min = Integer.parseInt(f[3]), max = Integer.parseInt(f[4]);
+            try { return Math.max(min, Math.min(max, Integer.parseInt(get(c, k)))); }
+            catch (NumberFormatException e) { return Integer.parseInt(f[2]); }
+        }
+        return 0;
     }
 }
