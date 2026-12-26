@@ -115,8 +115,8 @@ public class T12Service extends InputMethodService {
         if (!composing()) return;
         InputConnection ic = getCurrentInputConnection();
         if (ic != null) ic.finishComposingText();
-        learn(word);
         seq.setLength(0);
+        learn(prefix()); // всё слово, включая выбранные вручную буквы
     }
 
     private boolean showWord() {
@@ -142,6 +142,19 @@ public class T12Service extends InputMethodService {
 
     private void sayWord(String text) {
         if (Config.on(this, "letters")) speaker.say(text);
+    }
+
+    /** Буква, выбранная после долгого нажатия. */
+    void pickLetter(String ch) {
+        InputConnection ic = getCurrentInputConnection();
+        if (ic == null) return;
+        if (composing()) { ic.finishComposingText(); seq.setLength(0); }
+        if (!Character.isLetter(ch.charAt(0))) learn(prefix());
+        if (shift > 0) ch = ch.toUpperCase();
+        if (shift == 1) shift = 0;
+        ic.commitText(ch, 1);
+        lastKey = -1;
+        sayChar("", ch);
     }
 
     void toggleT9() {

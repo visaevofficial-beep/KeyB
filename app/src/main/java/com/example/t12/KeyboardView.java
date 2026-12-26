@@ -15,6 +15,7 @@ class KeyboardView extends View {
     private float x0, y0;
     private long downTime, lastAction;
     private boolean longDone;
+    private String choices; // буквы на выбор или null
 
     KeyboardView(T12Service service) {
         super(service);
@@ -34,6 +35,8 @@ class KeyboardView extends View {
     void cancel() {
         h.removeCallbacksAndMessages(null);
         pressed = -1;
+        longDone = false;
+        choices = null;
         invalidate();
     }
 
@@ -92,6 +95,7 @@ class KeyboardView extends View {
     @Override protected void onDraw(Canvas c) {
         int accent = Config.on(s, "white") ? Color.WHITE : 0xFFFFD700;
         c.drawColor(Color.BLACK);
+        if (choices != null) { drawChoices(c, accent); return; }
         float w = getWidth() / 4f, row = (getHeight() - bottom - bar()) / 4f, gap = 2 * dp;
         for (int i = 0; i < 20; i++) {
             float x = i % 4 * w, y = i < 16 ? bar() + i / 4 * row : 0, hh = i < 16 ? row : bar();
@@ -123,6 +127,7 @@ class KeyboardView extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
+        if (choices != null && !longDone) return choose(e);
         int i = e.getActionIndex();
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -171,19 +176,76 @@ class KeyboardView extends View {
         if (d < 0 && pressed != 7 && pressed != 3 && pressed != 12 && pressed != 13) return;
         longDone = true;
         s.speaker.feedback(true);
-        if (d >= 0) s.type(String.valueOf(d + 1));
-        else if (pressed == 3) repeatDelete();
+        if (d >= 0) {
+            if (s.digits) s.type(String.valueOf(d + 1));
+            else openChoices(d);
+        } else if (pressed == 3) repeatDelete();
         else if (pressed == 7) s.toggleT9();
         else if (pressed == 13) s.type("0");
         else s.getSystemService(InputMethodManager.class).showInputMethodPicker();
         invalidate();
     }
 
-    private void repeatDelete() { repeatDelete(600); }
+    private void repeatDelete() {
+        int start = 1100 - 100 * Config.num(s, "speed");
+        repeatDelete(start, start, true);
+    }
 
-    private void repeatDelete(long delay) {
-        s.delete(delay == 600); // голос только на первом повторе
-        h.postDelayed(() -> repeatDelete(Math.max(60, delay * 4 / 5)), delay);
+    private void repeatDelete(int delay, int start, boolean first) {
+        s.delete(first); // голос только на первом удалении
+        int min = Math.max(30, start / 10);
+        h.postDelayed(() -> repeatDelete(Math.max(min, delay * 4 / 5), start, false), delay);
+    }
+
+    private void openChoices(int d) {
+        String g = s.groups()[d], number = String.valueOf(d + 1);
+        choices = g.contains(number) ? g : g + number;
+        pressed = -1;
+        s.speaker.say("Выбор буквы");
+    }
+
+    private int columnsRows() { return (choices.length() + 3) / 3; }
+
+    private void drawChoices(Canvas c, int accent) {
+        float w = getWidth() / 3f, hh = (getHeight() - bottom) / (float) columnsRows(), gap = 3 * dp;
+        for (int i = 0; i <= choices.length(); i++) {
+            RectF r = new RectF(i % 3 * w + gap, i / 3 * hh + gap, (i % 3 + 1) * w - gap, (i / 3 + 1) * hh - gap);
+            p.setStyle(i == pressed ? Paint.Style.FILL : Paint.Style.STROKE);
+            p.setStrokeWidth(2 * dp);
+            p.setColor(accent);
+            c.drawRoundRect(r, 6 * dp, 6 * dp, p);
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(i == pressed ? Color.BLACK : accent);
+            p.setTextSize(Math.min(60 * dp, hh * 0.6f));
+            String text = i == choices.length() ? "✕" : String.valueOf(choices.charAt(i)).toUpperCase();
+            c.drawText(text, r.centerX(), r.centerY() - (p.ascent() + p.descent()) / 2, p);
+        }
+    }
+
+    /** Касание в окне выбора: ведём пальцем, вводим при отпускании. */
+    private boolean choose(MotionEvent e) {
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_CANCEL) { cancel(); return true; }
+        int row = (int) (e.getY() * columnsRows() / (getHeight() - bottom));
+        int n = row * 3 + Math.max(0, Math.min(2, (int) (e.getX() * 3 / getWidth())));
+        if (e.getY() < 0 || n > choices.length()) n = -1;
+        if (a == MotionEvent.ACTION_UP) {
+            pressed = -1;
+            if (n >= 0 && e.getEventTime() - lastAction >= Config.num(s, "debounce")) {
+                lastAction = e.getEventTime();
+                s.speaker.feedback(n == choices.length());
+                if (n < choices.length()) s.pickLetter(String.valueOf(choices.charAt(n)));
+                else s.speaker.say("Отмена");
+                choices = null;
+            }
+        } else if (n != pressed) {
+            pressed = n;
+            if (n == choices.length()) s.speaker.say("Отмена");
+            else if (n >= 0 && Config.on(s, "letters"))
+                s.speaker.say(Speaker.name(String.valueOf(choices.charAt(n))));
+        }
+        invalidate();
+        return true;
     }
 
     private void release(float x, float y, long time) {
