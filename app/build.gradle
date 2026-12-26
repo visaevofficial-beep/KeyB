@@ -2,14 +2,22 @@ plugins { id 'com.android.application' }
 android {
     namespace 'com.example.t12'
     compileSdk 35
-    defaultConfig { applicationId 'com.example.t12'; minSdk 26; targetSdk 35; versionCode 5; versionName '5.0' }
+    defaultConfig { applicationId 'com.example.t12'; minSdk 26; targetSdk 35; versionCode 6; versionName '6.0' }
 }
 
-// Словари скачиваются при сборке
-['ru', 'en'].each { lang ->
+// Полные словари скачиваются при сборке; отсеиваются мусор и редчайшие формы
+[['ru', /[а-яё]{1,30}/, 2], ['en', /[a-z]{1,30}/, 3]].each { lang, letters, minCount ->
     def f = file("src/main/assets/${lang}.txt")
     if (!f.exists()) {
         f.parentFile.mkdirs()
-        f.setText(new URL("https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/${lang}/${lang}_50k.txt").getText('UTF-8'), 'UTF-8')
+        def url = new URL("https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/${lang}/${lang}_full.txt")
+        f.withWriter('UTF-8') { out ->
+            url.openStream().withReader('UTF-8') { r ->
+                r.eachLine { line ->
+                    def a = line.split(' ')
+                    if (a.length == 2 && a[0] ==~ letters && a[1].toLong() >= minCount) out.write(a[0] + '\n')
+                }
+            }
+        }
     }
 }
