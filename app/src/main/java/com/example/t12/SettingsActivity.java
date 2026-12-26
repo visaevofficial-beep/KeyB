@@ -52,7 +52,8 @@ public class SettingsActivity extends Activity {
             inputs[i].setText(Config.get(this, Config.TEXTS[i][0]));
             box.addView(inputs[i]);
         }
-        button("Сбросить настройки", () -> {
+        button("Сбросить настройки и выученные слова", () -> {
+            getSharedPreferences("words", 0).edit().clear().apply();
             getSharedPreferences("t12", 0).edit().clear().apply();
             for (int i = 0; i < inputs.length; i++) inputs[i].setText(Config.TEXTS[i][2]);
             recreate();

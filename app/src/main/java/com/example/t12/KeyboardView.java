@@ -67,7 +67,7 @@ class KeyboardView extends View {
             case 11: return s.digits ? "АБВ" : "123";
             case 12: return s.english ? "ENG" : "РУС";
             case 13: return s.digits ? "0" : "␣";
-            case 14: return s.symbols ? "АБВ" : "*#";
+            case 14: return s.composing() ? "ЕЩЁ" : s.symbols ? "АБВ" : "*#";
             case 15: return "⏎";
             default: return "ЧИТАТЬ";
         }
@@ -83,6 +83,7 @@ class KeyboardView extends View {
         }
         String[] names = {"Удалить", "Заглавные", "Цифры или буквы", "Сменить язык", "Пробел", "Символы", "Ввод"};
         int[] cells = {3, 7, 11, 12, 13, 14, 15};
+        if (i == 14 && s.composing()) return "Другие слова";
         for (int k = 0; k < cells.length; k++) if (cells[k] == i) return names[k];
         if (i == 16) return "Прочитать текст";
         return label(i).isEmpty() ? "Нет подсказки" : "Подсказка: " + label(i);
@@ -156,7 +157,7 @@ class KeyboardView extends View {
         pressed = i;
         longDone = false;
         if (i >= 0) {
-            s.speaker.say(spoken(i));
+            if (i != 16 || !s.speaker.reading()) s.speaker.say(spoken(i));
             int hold = Config.num(s, "hold");
             if (hold > 0) h.postDelayed(this::longPress, hold);
         }
@@ -165,19 +166,22 @@ class KeyboardView extends View {
 
     private void longPress() {
         int d = digit(pressed);
-        if (d < 0 && pressed != 3 && pressed != 12 && pressed != 13) return;
+        if (d < 0 && pressed != 7 && pressed != 3 && pressed != 12 && pressed != 13) return;
         longDone = true;
         s.speaker.feedback(true);
         if (d >= 0) s.type(String.valueOf(d + 1));
         else if (pressed == 3) repeatDelete();
+        else if (pressed == 7) s.toggleT9();
         else if (pressed == 13) s.type("0");
         else s.getSystemService(InputMethodManager.class).showInputMethodPicker();
         invalidate();
     }
 
-    private void repeatDelete() {
+    private void repeatDelete() { repeatDelete(600); }
+
+    private void repeatDelete(long delay) {
         s.delete();
-        h.postDelayed(this::repeatDelete, 700); // медленно, чтобы успеть услышать
+        h.postDelayed(() -> repeatDelete(Math.max(60, delay * 4 / 5)), delay);
     }
 
     private void release(float x, float y, long time) {
@@ -227,10 +231,12 @@ class KeyboardView extends View {
             s.shift = (s.shift + 1) % 3;
             s.speaker.say(new String[]{"Строчные", "Одна заглавная", "Все заглавные"}[s.shift]);
         } else if (key == 11) {
+            s.finishWord();
             s.digits = !s.digits;
             s.speaker.say(s.digits ? "Цифры" : "Буквы");
         } else if (key == 12) s.language();
         else if (key == 13) s.type(s.digits ? "0" : " ");
+        else if (key == 14 && s.composing()) s.more();
         else if (key == 14) {
             s.symbols = !s.symbols; s.digits = false;
             s.speaker.say(s.symbols ? "Символы" : "Буквы");

@@ -4,6 +4,7 @@ import android.content.Context;
 import android.media.*;
 import android.os.*;
 import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import java.util.Locale;
 
 /** Голос, звуковые сигналы и вибрация. */
@@ -12,20 +13,40 @@ class Speaker {
     private TextToSpeech tts;
     private ToneGenerator tone;
     private boolean ready;
+    private volatile boolean reading;
 
     Speaker(Context context) {
         c = context;
         tts = new TextToSpeech(c, status -> ready = status == TextToSpeech.SUCCESS);
+        tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+            public void onStart(String id) {}
+            public void onDone(String id) { if (id.equals("read")) reading = false; }
+            public void onError(String id) { if (id.equals("read")) reading = false; }
+        });
         try { tone = new ToneGenerator(AudioManager.STREAM_MUSIC, 50); }
         catch (RuntimeException e) { tone = null; }
     }
 
     void say(String text) {
-        if (!ready || !Config.on(c, "voice")) return;
+        if (!Config.on(c, "voice")) return;
+        reading = false;
+        speak(text, "t12");
+    }
+
+    boolean reading() { return reading; }
+
+    /** Чтение по кнопке: работает и без озвучки клавиш. */
+    void read(String text) {
+        reading = ready;
+        speak(text, "read");
+    }
+
+    private void speak(String text, String id) {
+        if (!ready) return;
         if (text.length() > 3900) text = text.substring(text.length() - 3900);
         boolean russian = text.matches("(?s).*[а-яА-ЯёЁ].*");
         tts.setLanguage(russian ? new Locale("ru", "RU") : Locale.US);
-        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "t12");
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, id);
     }
 
     /** Понятное название символа. */
@@ -55,7 +76,7 @@ class Speaker {
                     : VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE));
     }
 
-    void stop() { tts.stop(); }
+    void stop() { reading = false; tts.stop(); }
 
     void release() {
         tts.shutdown();
