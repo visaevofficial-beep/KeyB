@@ -63,7 +63,8 @@ public class T12Service extends InputMethodService {
 
     /** В паролях символы вслух не называются. */
     private void sayChar(String prefix, String ch) {
-        speaker.say(prefix + (secret ? "символ скрыт" : Speaker.name(ch)));
+        if (ch.equals(" ")) speaker.say(prefix + "пробел");
+        else if (Config.on(this, "letters")) speaker.say(prefix + (secret ? "символ скрыт" : Speaker.name(ch)));
     }
 
     void readText() {
@@ -124,7 +125,7 @@ public class T12Service extends InputMethodService {
         if (found.isEmpty()) return false;
         word = found.get(0);
         getCurrentInputConnection().setComposingText(word, 1);
-        speaker.say(word);
+        sayWord(word);
         return true;
     }
 
@@ -136,7 +137,11 @@ public class T12Service extends InputMethodService {
         if (found.isEmpty()) return;
         word = found.get(0);
         getCurrentInputConnection().setComposingText(word, 1);
-        speaker.say(String.join(", ", found));
+        sayWord(String.join(", ", found));
+    }
+
+    private void sayWord(String text) {
+        if (Config.on(this, "letters")) speaker.say(text);
     }
 
     void toggleT9() {
@@ -157,7 +162,7 @@ public class T12Service extends InputMethodService {
         ic.endBatchEdit();
         learn(words.get(n));
         lastKey = -1;
-        speaker.say("Вставлено: " + words.get(n));
+        speaker.say(Config.on(this, "letters") ? "Вставлено: " + words.get(n) : "Вставлено");
     }
 
     String[] groups() {
@@ -210,7 +215,9 @@ public class T12Service extends InputMethodService {
         sayChar("", s);
     }
 
-    void delete() {
+    void delete() { delete(true); }
+
+    void delete(boolean announce) {
         InputConnection ic = getCurrentInputConnection();
         if (ic == null) return;
         if (composing()) {
@@ -218,15 +225,17 @@ public class T12Service extends InputMethodService {
             if (!composing() || !showWord()) {
                 seq.setLength(0);
                 ic.commitText("", 1);
-                speaker.say("Слово удалено");
+                if (announce) speaker.say("Слово удалено");
             }
             return;
         }
         CharSequence sel = ic.getSelectedText(0), before = ic.getTextBeforeCursor(2, 0);
         lastKey = -1;
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
+        if (!announce) return;
         if (sel != null && sel.length() > 0) speaker.say("Выделенное удалено");
         else if (before == null || before.length() == 0) speaker.say("Нечего удалять");
+        else if (!Config.on(this, "letters")) speaker.say("Удалено");
         else {
             int n = Character.charCount(Character.codePointBefore(before, before.length()));
             sayChar("Удалено: ", before.subSequence(before.length() - n, before.length()).toString());

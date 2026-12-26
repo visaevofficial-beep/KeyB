@@ -157,8 +157,10 @@ class KeyboardView extends View {
         pressed = i;
         longDone = false;
         if (i >= 0) {
-            if (i != 16 || !s.speaker.reading()) s.speaker.say(spoken(i));
-            int hold = Config.num(s, "hold");
+            boolean action = digit(i) < 0 && i <= 16;
+            if ((action || Config.on(s, "letters")) && (i != 16 || !s.speaker.reading()))
+                s.speaker.say(spoken(i));
+            int hold = i == 3 ? 500 : Config.num(s, "hold"); // удаление повторяется всегда
             if (hold > 0) h.postDelayed(this::longPress, hold);
         }
         invalidate();
@@ -180,7 +182,7 @@ class KeyboardView extends View {
     private void repeatDelete() { repeatDelete(600); }
 
     private void repeatDelete(long delay) {
-        s.delete();
+        s.delete(delay == 600); // голос только на первом повторе
         h.postDelayed(() -> repeatDelete(Math.max(60, delay * 4 / 5)), delay);
     }
 
